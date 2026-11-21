@@ -10,26 +10,27 @@ interface Props {
   onBack: () => void;
 }
 
-type DigitType = 'single' | 'double' | 'triple';
-
 const SESSIONS: { value: Session; label: string }[] = [
   { value: 'morning', label: '🌅 Morning' },
   { value: 'day', label: '☀️ Day' },
   { value: 'evening', label: '🌆 Evening' },
 ];
 
-const DIGIT_TYPES: { value: DigitType; label: string; maxLen: number; placeholder: string }[] = [
-  { value: 'single', label: 'Single Digit (1 Digit)', maxLen: 1, placeholder: 'e.g. 7' },
-  { value: 'double', label: 'Double Digit (2 Digits)', maxLen: 2, placeholder: 'e.g. 27' },
-  { value: 'triple', label: 'Triple Digit (3 Digits)', maxLen: 3, placeholder: 'e.g. 827' },
-];
-
 const today = () => new Date().toISOString().split('T')[0];
+
+/** Derive sub-digits from a 3-digit string */
+function deriveDigits(val: string) {
+  const v = val.trim();
+  return {
+    tripleDigit: v.length === 3 ? v : undefined,
+    doubleDigit: v.length >= 2 ? v.slice(-2) : undefined,
+    singleDigit: v.length >= 1 ? v.slice(-1) : undefined,
+  };
+}
 
 export default function UploadResult({ lotteryType, onChangeLotteryType, onBack }: Props) {
   const [drawDate, setDrawDate] = useState(today());
   const [session, setSession] = useState<Session>('morning');
-  const [digitType, setDigitType] = useState<DigitType>('single');
   const [digitNumber, setDigitNumber] = useState('');
 
   const [existingDraw, setExistingDraw] = useState<ExistingDraw | null>(null);
@@ -42,40 +43,19 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
     setIsChecking(true);
     const existing = await getExistingDraw(lotteryType, date, sess, signal);
     setExistingDraw(existing);
-
-    // Pre-fill digit number based on current digitType
-    if (existing) {
-      if (digitType === 'single') setDigitNumber(existing.singleDigit || '');
-      else if (digitType === 'double') setDigitNumber(existing.doubleDigit || '');
-      else if (digitType === 'triple') setDigitNumber(existing.tripleDigit || '');
-    } else {
-      setDigitNumber('');
-    }
-
+    // Pre-fill from existing triple digit (source of truth)
+    setDigitNumber(existing?.tripleDigit || '');
     setIsChecking(false);
-  }, [lotteryType, digitType]);
+  }, [lotteryType]);
 
   useEffect(() => {
     const controller = new AbortController();
     checkExisting(drawDate, session, controller.signal);
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   }, [drawDate, session, lotteryType, checkExisting]);
 
-  // When digitType changes, update input to match existing record if present
-  const handleDigitTypeChange = (newType: DigitType) => {
-    setDigitType(newType);
-    if (existingDraw) {
-      if (newType === 'single') setDigitNumber(existingDraw.singleDigit || '');
-      else if (newType === 'double') setDigitNumber(existingDraw.doubleDigit || '');
-      else if (newType === 'triple') setDigitNumber(existingDraw.tripleDigit || '');
-    } else {
-      setDigitNumber('');
-    }
-  };
-
-  const currentConfig = DIGIT_TYPES.find(d => d.value === digitType) || DIGIT_TYPES[0];
+  const derived = deriveDigits(digitNumber);
+  const isComplete = digitNumber.trim().length === 3;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,9 +64,9 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
       setMessage('Date and session are required.');
       return;
     }
-    if (!digitNumber.trim()) {
+    if (!isComplete) {
       setStatus('error');
-      setMessage('Please enter the winning digit number.');
+      setMessage('Please enter exactly 3 digits.');
       return;
     }
 
@@ -94,22 +74,14 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
     setMessage('');
 
     try {
-      const payload: {
-        drawDate: string;
-        session: Session;
-        singleDigit?: string;
-        doubleDigit?: string;
-        tripleDigit?: string;
-      } = {
+      const { singleDigit, doubleDigit, tripleDigit } = derived;
+      const res = await uploadLotteryResult(lotteryType, {
         drawDate,
         session,
-      };
-
-      if (digitType === 'single') payload.singleDigit = digitNumber.trim();
-      else if (digitType === 'double') payload.doubleDigit = digitNumber.trim();
-      else if (digitType === 'triple') payload.tripleDigit = digitNumber.trim();
-
-      const res = await uploadLotteryResult(lotteryType, payload);
+        singleDigit,
+        doubleDigit,
+        tripleDigit,
+      });
       setStatus('success');
       setMessage(res.message || 'Result submitted successfully!');
       await checkExisting(drawDate, session);
@@ -135,7 +107,7 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
         </button>
         <div>
           <h1 className="form-title">Upload Result</h1>
-          <p className="form-subtitle">Enter winning digits</p>
+          <p className="form-subtitle">Enter 3-digit winning number</p>
         </div>
       </header>
 
@@ -210,39 +182,46 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
           )}
         </div>
 
-        {/* Digit Type Dropdown */}
+        {/* 3-Digit Number Input */}
         <div className="field">
-          <label className="field-label">Digit Type</label>
-          <select
-            className="field-input field-select"
-            value={digitType}
-            onChange={e => handleDigitTypeChange(e.target.value as DigitType)}
-          >
-            {DIGIT_TYPES.map(d => (
-              <option key={d.value} value={d.value}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Digit Number Input */}
-        <div className="field">
-          <label className="field-label">
-            Winning Number ({currentConfig.maxLen} {currentConfig.maxLen === 1 ? 'Digit' : 'Digits'})
-          </label>
+          <label className="field-label">Winning Number (3 Digits)</label>
           <input
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             className="field-input digit-input large-digit"
-            placeholder={currentConfig.placeholder}
-            maxLength={currentConfig.maxLen}
+            placeholder="e.g. 457"
+            maxLength={3}
             value={digitNumber}
             onChange={e => setDigitNumber(e.target.value.replace(/\D/g, ''))}
             required
           />
         </div>
+
+        {/* Live Digit Breakdown */}
+        {digitNumber.length > 0 && (
+          <div className="digit-breakdown">
+            <div className="digit-breakdown-title">📊 Digit Breakdown</div>
+            <div className="digit-breakdown-row">
+              <span className="breakdown-label">Single Digit</span>
+              <span className="breakdown-value single">
+                {derived.singleDigit ?? '—'}
+              </span>
+            </div>
+            <div className="digit-breakdown-row">
+              <span className="breakdown-label">Double Digit</span>
+              <span className="breakdown-value double">
+                {derived.doubleDigit ?? '—'}
+              </span>
+            </div>
+            <div className="digit-breakdown-row">
+              <span className="breakdown-label">Triple Digit</span>
+              <span className="breakdown-value triple">
+                {derived.tripleDigit ?? '—'}
+              </span>
+            </div>
+          </div>
+        )}
 
         {message && (
           <div className={`alert alert-${status}`}>
@@ -255,7 +234,7 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
             Done / Add Another
           </button>
         ) : (
-          <button type="submit" className="submit-btn" disabled={status === 'loading'}>
+          <button type="submit" className="submit-btn" disabled={status === 'loading' || !isComplete}>
             {status === 'loading'
               ? (isUpdate ? 'Updating…' : 'Uploading…')
               : (isUpdate ? '🔄 Update Result' : 'Submit Result')}
