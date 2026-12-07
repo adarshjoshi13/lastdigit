@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { Screen } from '../App';
 import './Home.css';
 
@@ -39,6 +40,12 @@ export default function Home({ onNavigate }: Props) {
           </button>
         </div>
       </section>
+
+      <footer className="home-footer">
+        <Link className="privacy-btn" to="/privacy">
+          Privacy Policy
+        </Link>
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { getSingaporeLatest } from '../api/client'
+import { showBannerAd, removeBannerAd, showRewardedInterstitialAd } from '../admob'
+
+// Pages that show a Rewarded Interstitial before navigating
+const AD_GATED_ROUTES = new Set(['/singapore', '/dear'])
 
 const actions = [
     {
@@ -65,6 +69,24 @@ const actions = [
 
 export default function HomePage() {
     const [latestDate, setLatestDate] = useState<string>('')
+    const navigate = useNavigate()
+
+    // ── Show bottom banner ad when home page is mounted ──────
+    useEffect(() => {
+        showBannerAd()
+        return () => {
+            removeBannerAd()
+        }
+    }, [])
+
+    // ── Intercept ad-gated routes with Rewarded Interstitial ──
+    const handleTileClick = (e: React.MouseEvent, to: string) => {
+        if (!AD_GATED_ROUTES.has(to)) return          // let normal <Link> handle it
+        e.preventDefault()
+        showRewardedInterstitialAd(() => {
+            navigate(to)
+        })
+    }
 
     const handleShare = async (e: React.MouseEvent) => {
         e.preventDefault()
@@ -73,7 +95,7 @@ export default function HomePage() {
                 await navigator.share({
                     title: 'Last Digit Lottery',
                     text: "Check today's Singapore & Dear lottery results live on Last Digit!",
-                    url: 'https://play.google.com/store/apps/details?id=com.lastdigit.lottery',
+                    url: 'https://play.google.com/store/apps/details?id=com.lastdigit.app',
                 })
                 return
             } catch {
@@ -85,7 +107,7 @@ export default function HomePage() {
 
     const handleRate = (e: React.MouseEvent) => {
         e.preventDefault()
-        window.open('https://play.google.com/store/apps/details?id=com.lastdigit.lottery', '_blank')
+        window.open('https://play.google.com/store/apps/details?id=com.lastdigit.app', '_blank')
     }
 
     useEffect(() => {
@@ -188,6 +210,7 @@ export default function HomePage() {
                                 className="action-tile"
                                 to={action.to}
                                 key={`${action.label}-${action.sublabel}`}
+                                onClick={(e) => handleTileClick(e, action.to)}
                             >
                                 <span className={`action-icon ${action.tone}`}>{action.icon}</span>
                                 <span className="action-label">

@@ -6,7 +6,9 @@ export type LotteryType = 'singapore' | 'dear'
 
 function resolveImageUrl(url: string | null): string | null {
     if (!url) return null
-    if (url.startsWith('http://') || url.startsWith('https://')) return url
+    // Force https — Android WebView blocks http images in https context
+    if (url.startsWith('http://')) return url.replace('http://', 'https://')
+    if (url.startsWith('https://')) return url
     return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
 }
 

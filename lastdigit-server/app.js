@@ -24,6 +24,7 @@ const defaultOrigins = [
   'http://localhost:4173',
   'capacitor://localhost',
   'http://localhost',
+  'https://localhost',
 ];
 
 const envOrigins = (process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || '')
@@ -40,7 +41,9 @@ const corsOptions = {
 
     const isAllowed =
       allowedOrigins.includes(origin) ||
-      /^https?:\/\/([a-zA-Z0-9-]+\.)?lastdigitlotto\.in(:\d+)?$/.test(origin);
+      /^https?:\/\/([a-zA-Z0-9-]+\.)?lastdigitlotto\.in(:\d+)?$/.test(origin) ||
+      /^https?:\/\/localhost(:\d+)?$/.test(origin) ||
+      /^capacitor:\/\/localhost(:\d+)?$/.test(origin);
 
     if (isAllowed) {
       return callback(null, true);

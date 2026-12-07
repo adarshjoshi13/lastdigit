@@ -1,4 +1,4 @@
-package com.lastdigit.lottery;
+package com.lastdigit.app;
 
 import com.getcapacitor.BridgeActivity;
 

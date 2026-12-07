@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { HashRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
+import { showInterstitialAd } from './admob'
 import HomePage from './pages/homePage'
 import TodayResultPage from './pages/todayLottery'
 import SingaporeResultsPage from './pages/singaporeLottery'
@@ -19,6 +20,9 @@ function AppRoutes() {
     const navigate = useNavigate()
     const location = useLocation()
 
+    // Track previous route so we can fire interstitial when leaving home page
+    const prevPathRef = useRef<string>('/')
+
     useEffect(() => {
         if (!Capacitor.isNativePlatform()) return
 
@@ -32,12 +36,24 @@ function AppRoutes() {
             }
         }).then((handle) => {
             removeListener = () => handle.remove()
-        }).catch(() => {})
+        }).catch(() => { })
 
         return () => {
             if (removeListener) removeListener()
         }
     }, [navigate, location])
+
+    // ── Show interstitial ad when navigating away from home page ──
+    useEffect(() => {
+        const prev = prevPathRef.current
+        const curr = location.pathname
+
+        if (Capacitor.isNativePlatform() && (prev === '/' || prev === '') && curr !== '/') {
+            showInterstitialAd().catch(() => {})
+        }
+
+        prevPathRef.current = curr
+    }, [location.pathname])
 
     return (
         <div className="mobile-frame">

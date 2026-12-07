@@ -1,13 +1,15 @@
 import { useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Home from './pages/Home';
 import UploadResult from './pages/UploadResult';
 import UploadFax from './pages/UploadFax';
+import PrivacyPage from './pages/privacyPage';
 import './App.css';
 
 export type LotteryType = 'singapore' | 'dear';
 export type Screen = 'home' | 'upload-result' | 'upload-fax';
 
-export default function App() {
+function AdminApp() {
   const [screen, setScreen] = useState<Screen>('home');
   const [lotteryType, setLotteryType] = useState<LotteryType>('singapore');
 
@@ -15,7 +17,7 @@ export default function App() {
   const navigate = (s: Screen) => setScreen(s);
 
   return (
-    <div className="app">
+    <>
       {screen === 'home' && <Home onNavigate={navigate} />}
       {screen === 'upload-result' && (
         <UploadResult
@@ -31,6 +33,20 @@ export default function App() {
           onBack={goHome}
         />
       )}
-    </div>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <div className="app">
+        <Routes>
+          <Route path="/" element={<AdminApp />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
+    </BrowserRouter>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "appId": "com.lastdigit.lottery",
+  "appId": "com.lastdigit.app",
   "appName": "Last Digit",
   "webDir": "dist",
   "server": {
@@ -13,6 +13,13 @@
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "AdMob": {
+      "appId": "ca-app-pub-4135716635988120~1055115575",
+      "initializeForTesting": false
+    },
     "SplashScreen": {
       "launchShowDuration": 1500,
       "launchAutoHide": true,

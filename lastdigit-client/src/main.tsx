@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { Capacitor } from '@capacitor/core'
+import { initAdMob } from './admob'
 import './index.css'
 import App from './App.tsx'
 
@@ -14,6 +15,9 @@ if (Capacitor.isNativePlatform()) {
 
   // Hide the splash screen once the app is ready
   SplashScreen.hide({ fadeOutDuration: 300 }).catch(() => {})
+
+  // Initialise AdMob SDK
+  initAdMob().catch(() => {})
 }
 
 createRoot(document.getElementById('root')!).render(
