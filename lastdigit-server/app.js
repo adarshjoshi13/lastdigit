@@ -5,7 +5,6 @@ const path = require('path');
 const { sequelize } = require('./models');
 
 // ── Route Imports ─────────────────────────────────────────────────────────────
-const authRoutes = require('./routes/auth');
 const singaporeRoutes = require('./routes/singapore');
 const dearRoutes = require('./routes/dear');
 const externalRoutes = require('./routes/external');
@@ -98,7 +97,6 @@ app.get('/health', healthCheckHandler);
 app.get('/api/health', healthCheckHandler);
 
 // ── API Routes ────────────────────────────────────────────────────────────────
-app.use('/api/auth', authRoutes);
 app.use('/api/singapore', singaporeRoutes);
 app.use('/api/dear', dearRoutes);
 app.use('/api/external', externalRoutes);
@@ -118,9 +116,9 @@ app.use((err, _req, res, _next) => {
     await sequelize.authenticate();
     console.log('✅  MySQL connected via Sequelize.');
 
-    // alter: true — safe sync, keeps existing data
-    await sequelize.sync({ alter: true });
-    console.log('✅  Database synced (tables created/updated).');
+    // Plain sync creates missing tables without altering existing schemas (prevents duplicate MySQL indexes)
+    await sequelize.sync();
+    console.log('✅  Database synced.');
 
     app.listen(PORT, () => {
       console.log(`🚀  Server listening on http://localhost:${PORT}`);
