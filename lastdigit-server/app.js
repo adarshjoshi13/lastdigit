@@ -117,7 +117,7 @@ app.use((err, _req, res, _next) => {
     console.log('✅  MySQL connected via Sequelize.');
 
     // Plain sync creates missing tables without altering existing schemas (prevents duplicate MySQL indexes)
-    await sequelize.sync();
+    await sequelize.sync({ alter: true });
     console.log('✅  Database synced.');
 
     app.listen(PORT, () => {
