@@ -616,3 +616,90 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: var(--accent);
   background: rgba(108, 99, 255, 0.15);
 }
+
+/* ── Form Actions & Remove Digit ─────────────────── */
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.remove-digit-btn {
+  background: rgba(255, 82, 82, 0.1);
+  color: var(--error);
+  border: 1px solid rgba(255, 82, 82, 0.45);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  width: 100%;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.remove-digit-btn:hover:not(:disabled) {
+  background: rgba(255, 82, 82, 0.18);
+  border-color: var(--error);
+}
+
+.remove-digit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.remove-digit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.remove-confirm-box {
+  background: rgba(255, 82, 82, 0.08);
+  border: 1px solid rgba(255, 82, 82, 0.45);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.remove-confirm-text {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.remove-confirm-note {
+  color: var(--text2);
+}
+
+.remove-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.remove-confirm-btn,
+.remove-cancel-btn {
+  flex: 1;
+  border-radius: var(--radius-sm);
+  padding: 11px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  border: none;
+  transition: opacity 0.15s, transform 0.1s;
+}
+
+.remove-confirm-btn {
+  background: var(--error);
+  color: #fff;
+}
+
+.remove-cancel-btn {
+  background: var(--surface2);
+  color: var(--text2);
+  border: 1px solid var(--border);
+}
+
+.remove-confirm-btn:disabled,
+.remove-cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

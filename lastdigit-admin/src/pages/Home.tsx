@@ -24,7 +24,7 @@ export default function Home({ onNavigate }: Props) {
             <span className="btn-icon">📋</span>
             <span className="btn-text">
               <strong>Upload Result</strong>
-              <small>Select date, session, digit type & winning number</small>
+              <small>Add, update or remove winning digits by date & session</small>
             </span>
           </button>
 

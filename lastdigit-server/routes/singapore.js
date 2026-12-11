@@ -265,6 +265,43 @@ router.put('/:id', protect, adminOnly, uploadSingapore.single('resultImage'), as
   }
 });
 
+// ── DELETE /api/singapore/:id/digits — admin: clear digits (keep fax if present)
+router.delete('/:id/digits', protect, adminOnly, async (req, res) => {
+  try {
+    const draw = await SingaporeLottery.findByPk(req.params.id);
+    if (!draw) return res.status(404).json({ success: false, message: 'Result not found.' });
+
+    if (!draw.resultImage && !draw.drawNumber) {
+      await draw.destroy();
+      return res.status(200).json({
+        success: true,
+        action: 'deleted',
+        message: 'Singapore draw digits removed.',
+      });
+    }
+
+    await draw.update({
+      singleDigit: null,
+      doubleDigit: null,
+      tripleDigit: null,
+    });
+
+    return res.status(200).json({
+      success: true,
+      action: 'cleared',
+      message: 'Singapore draw digits removed (fax image preserved).',
+      result: {
+        ...draw.toJSON(),
+        dateFormatted: formatDate(draw.drawDate),
+        resultImage: imageUrl(req, draw.resultImage),
+      },
+    });
+  } catch (err) {
+    console.error('Singapore remove digits error:', err);
+    return res.status(500).json({ success: false, message: 'Server error.' });
+  }
+});
+
 // ── DELETE /api/singapore/:id — admin: delete ─────────────────────────────────
 router.delete('/:id', protect, adminOnly, async (req, res) => {
   try {

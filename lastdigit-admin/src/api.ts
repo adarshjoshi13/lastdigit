@@ -28,7 +28,7 @@ export interface ExistingDraw {
 
 export interface ApiResponse {
   success: boolean;
-  action?: 'created' | 'updated';
+  action?: 'created' | 'updated' | 'deleted' | 'cleared';
   message: string;
   result?: Record<string, unknown>;
 }
@@ -89,4 +89,37 @@ export async function getExistingDraw(
     }
     return null;
   }
+}
+
+export async function removeLotteryDigits(
+  type: LotteryType,
+  draw: ExistingDraw
+): Promise<ApiResponse> {
+  if (draw.resultImage) {
+    const res = await fetch(`${BASE_URL}/${type}/${draw.id}/digits`, {
+      method: 'DELETE',
+      headers: {
+        'x-admin-key': ADMIN_KEY,
+      },
+    });
+    if (res.status === 404) {
+      throw new Error(
+        'A fax image is attached to this session. Deploy the updated server to remove digits without deleting the fax.'
+      );
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to remove digit');
+    return data;
+  }
+
+  const res = await fetch(`${BASE_URL}/${type}/${draw.id}`, {
+    method: 'DELETE',
+    headers: {
+      'x-admin-key': ADMIN_KEY,
+    },
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'Failed to remove digit');
+  return data;
 }

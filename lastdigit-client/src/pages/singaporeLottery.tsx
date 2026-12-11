@@ -15,7 +15,7 @@ export default function SingaporeResultsPage() {
     useEffect(() => {
         let isMounted = true
 
-        getSingaporeResults()
+        getSingaporeResults(50)
             .then((data) => {
                 if (isMounted && data.success && data.results) {
                     setResults(data.results)

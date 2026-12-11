@@ -71,7 +71,7 @@ export const removeToken = (): void => localStorage.removeItem(TOKEN_KEY)
 const authHeaders = (): Record<string, string> => {
     const token = getToken()
     const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
+        Accept: 'application/json',
     }
     if (token) {
         headers['Authorization'] = `Bearer ${token}`
@@ -139,16 +139,148 @@ export function logoutUser(): void {
 }
 
 // ── Lottery API ──────────────────────────────────────────────────────────────
-export async function getSingaporeResults(): Promise<LotteryResponse> {
-    const res = await fetch(`${API_BASE_URL}/api/singapore`, {
-        headers: authHeaders(),
+function formatDrawDate(dateStr: string): string {
+    if (!dateStr) return ''
+    const parts = String(dateStr).split('-')
+    if (parts.length !== 3) return dateStr
+    const [year, month, day] = parts
+    const dateObj = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+    return dateObj.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
     })
-    if (!res.ok) {
-        throw new Error(`Failed to fetch Singapore results (HTTP ${res.status})`)
-    }
-    return res.json()
 }
 
+function buildResultSetsFromDraws(draws: DrawItem[]): ResultSets {
+    const dateMap = new Map<string, Partial<Record<DrawItem['session'], DrawItem>>>()
+
+    for (const draw of draws) {
+        if (!dateMap.has(draw.drawDate)) {
+            dateMap.set(draw.drawDate, {})
+        }
+        dateMap.get(draw.drawDate)![draw.session] = draw
+    }
+
+    const single: FormattedRow[] = []
+    const double: FormattedRow[] = []
+    const triple: FormattedRow[] = []
+
+    for (const [dateStr, sessions] of dateMap.entries()) {
+        const morning = sessions.morning
+        const day = sessions.day
+        const evening = sessions.evening
+        const date =
+            morning?.dateFormatted ||
+            day?.dateFormatted ||
+            evening?.dateFormatted ||
+            formatDrawDate(dateStr)
+
+        single.push({
+            date,
+            rawDate: dateStr,
+            morning: morning?.singleDigit ?? '-',
+            day: day?.singleDigit ?? '-',
+            evening: evening?.singleDigit ?? '-',
+        })
+        double.push({
+            date,
+            rawDate: dateStr,
+            morning: morning?.doubleDigit ?? '-',
+            day: day?.doubleDigit ?? '-',
+            evening: evening?.doubleDigit ?? '-',
+        })
+        triple.push({
+            date,
+            rawDate: dateStr,
+            morning: morning?.tripleDigit ?? '-',
+            day: day?.tripleDigit ?? '-',
+            evening: evening?.tripleDigit ?? '-',
+        })
+    }
+
+    return { single, double, triple }
+}
+
+function sliceResultSets(results: ResultSets, maxDraws: number): ResultSets {
+    return {
+        single: (results.single || []).slice(0, maxDraws),
+        double: (results.double || []).slice(0, maxDraws),
+        triple: (results.triple || []).slice(0, maxDraws),
+    }
+}
+
+async function fetchLotteryResults(
+    lottery: 'singapore' | 'dear',
+    maxDraws?: number
+): Promise<LotteryResponse> {
+    const label = lottery === 'singapore' ? 'Singapore' : 'Dear'
+
+    if (!maxDraws) {
+        const res = await fetch(`${API_BASE_URL}/api/${lottery}`, {
+            headers: authHeaders(),
+        })
+        if (!res.ok) {
+            throw new Error(`Failed to fetch ${label} results (HTTP ${res.status})`)
+        }
+        return res.json()
+    }
+
+    // Each draw date can contain up to 3 sessions (morning, day, evening)
+    const limit = maxDraws * 3
+    const firstRes = await fetch(`${API_BASE_URL}/api/${lottery}?limit=${limit}`, {
+        headers: authHeaders(),
+    })
+    if (!firstRes.ok) {
+        throw new Error(`Failed to fetch ${label} results (HTTP ${firstRes.status})`)
+    }
+    const firstData: LotteryResponse = await firstRes.json()
+
+    const totalPages = firstData.totalPages ?? 1
+    const firstPage = firstData.page ?? 1
+    const firstCount = firstData.results?.single?.length ?? 0
+
+    if (firstCount >= maxDraws || firstPage >= totalPages) {
+        return {
+            ...firstData,
+            results: sliceResultSets(firstData.results, maxDraws),
+        }
+    }
+
+    // Fallback if server clamps limit below maxDraws * 3
+    const allDraws: DrawItem[] = [...(firstData.draws || [])]
+    const seenDates = new Set(allDraws.map((d) => d.drawDate))
+    let nextPage = firstPage + 1
+    const maxPageSafety = 10
+
+    while (nextPage <= totalPages && seenDates.size <= maxDraws && nextPage <= maxPageSafety) {
+        const pageRes = await fetch(
+            `${API_BASE_URL}/api/${lottery}?limit=${limit}&page=${nextPage}`,
+            { headers: authHeaders() }
+        )
+        if (!pageRes.ok) break
+        const pageData: LotteryResponse = await pageRes.json()
+        const pageDraws = pageData.draws || []
+        if (pageDraws.length === 0) break
+
+        for (const draw of pageDraws) {
+            allDraws.push(draw)
+            seenDates.add(draw.drawDate)
+        }
+        nextPage++
+    }
+
+    return {
+        ...firstData,
+        draws: allDraws,
+        results: sliceResultSets(buildResultSetsFromDraws(allDraws), maxDraws),
+    }
+}
+
+export async function getSingaporeResults(maxDraws?: number): Promise<LotteryResponse> {
+    return fetchLotteryResults('singapore', maxDraws)
+}
 export async function getSingaporeLatest(): Promise<LatestLotteryResponse> {
     const res = await fetch(`${API_BASE_URL}/api/singapore/latest`, {
         headers: authHeaders(),
@@ -159,14 +291,8 @@ export async function getSingaporeLatest(): Promise<LatestLotteryResponse> {
     return res.json()
 }
 
-export async function getDearResults(): Promise<LotteryResponse> {
-    const res = await fetch(`${API_BASE_URL}/api/dear`, {
-        headers: authHeaders(),
-    })
-    if (!res.ok) {
-        throw new Error(`Failed to fetch Dear results (HTTP ${res.status})`)
-    }
-    return res.json()
+export async function getDearResults(maxDraws?: number): Promise<LotteryResponse> {
+    return fetchLotteryResults('dear', maxDraws)
 }
 
 export async function getDearLatest(): Promise<LatestLotteryResponse> {

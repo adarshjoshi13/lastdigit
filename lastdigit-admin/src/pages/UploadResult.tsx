@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { LotteryType } from '../App';
-import { uploadLotteryResult, getExistingDraw } from '../api';
+import { uploadLotteryResult, getExistingDraw, removeLotteryDigits } from '../api';
 import type { Session, ExistingDraw } from '../api';
 import './Form.css';
 
@@ -36,12 +36,15 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
   const [existingDraw, setExistingDraw] = useState<ExistingDraw | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [loadingAction, setLoadingAction] = useState<'submit' | 'remove' | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [message, setMessage] = useState('');
 
   // Fetch existing draw for current (lottery, drawDate, session)
   const checkExisting = useCallback(async (date: string, sess: Session, signal?: AbortSignal) => {
     setIsChecking(true);
     const existing = await getExistingDraw(lotteryType, date, sess, signal);
+    if (signal?.aborted) return;
     setExistingDraw(existing);
     // Pre-fill from existing triple digit (source of truth)
     setDigitNumber(existing?.tripleDigit || '');
@@ -50,12 +53,18 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
 
   useEffect(() => {
     const controller = new AbortController();
+    setConfirmRemove(false);
+    setStatus('idle');
+    setMessage('');
     checkExisting(drawDate, session, controller.signal);
     return () => { controller.abort(); };
   }, [drawDate, session, lotteryType, checkExisting]);
 
   const derived = deriveDigits(digitNumber);
   const isComplete = digitNumber.trim().length === 3;
+  const hasExistingDigits = Boolean(
+    existingDraw && (existingDraw.tripleDigit || existingDraw.doubleDigit || existingDraw.singleDigit)
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +79,9 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
       return;
     }
 
+    setConfirmRemove(false);
     setStatus('loading');
+    setLoadingAction('submit');
     setMessage('');
 
     try {
@@ -88,10 +99,36 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
     } catch (err: unknown) {
       setStatus('error');
       setMessage(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
+  const handleRemoveDigit = async () => {
+    if (!existingDraw) return;
+
+    setStatus('loading');
+    setLoadingAction('remove');
+    setMessage('');
+
+    try {
+      const res = await removeLotteryDigits(lotteryType, existingDraw);
+      setConfirmRemove(false);
+      setDigitNumber('');
+      setStatus('success');
+      setMessage(res.message || 'Digit removed successfully!');
+      await checkExisting(drawDate, session);
+    } catch (err: unknown) {
+      setConfirmRemove(false);
+      setStatus('error');
+      setMessage(err instanceof Error ? err.message : 'Failed to remove digit.');
+    } finally {
+      setLoadingAction(null);
     }
   };
 
   const reset = () => {
+    setConfirmRemove(false);
     setStatus('idle');
     setMessage('');
     checkExisting(drawDate, session);
@@ -166,7 +203,7 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
         <div className="status-indicator-wrap">
           {isChecking ? (
             <div className="status-badge checking">Checking session record…</div>
-          ) : isUpdate ? (
+          ) : hasExistingDigits ? (
             <div className="status-badge exists">
               <div>
                 🔄 <strong>Draw exists for this session</strong> — will <strong>UPDATE</strong>.
@@ -174,6 +211,10 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
               <div className="existing-digits-summary">
                 Current: Single: <strong>{existingDraw?.singleDigit ?? '—'}</strong> | Double: <strong>{existingDraw?.doubleDigit ?? '—'}</strong> | Triple: <strong>{existingDraw?.tripleDigit ?? '—'}</strong>
               </div>
+            </div>
+          ) : isUpdate ? (
+            <div className="status-badge exists">
+              📝 <strong>Fax exists for this session</strong> — no digits recorded yet. Submitting will add digits.
             </div>
           ) : (
             <div className="status-badge new">
@@ -234,11 +275,61 @@ export default function UploadResult({ lotteryType, onChangeLotteryType, onBack 
             Done / Add Another
           </button>
         ) : (
-          <button type="submit" className="submit-btn" disabled={status === 'loading' || !isComplete}>
-            {status === 'loading'
-              ? (isUpdate ? 'Updating…' : 'Uploading…')
-              : (isUpdate ? '🔄 Update Result' : 'Submit Result')}
-          </button>
+          <div className="form-actions">
+            <button type="submit" className="submit-btn" disabled={status === 'loading' || !isComplete}>
+              {loadingAction === 'submit'
+                ? (isUpdate ? 'Updating…' : 'Uploading…')
+                : (isUpdate ? '🔄 Update Result' : 'Submit Result')}
+            </button>
+
+            {hasExistingDigits && !confirmRemove && (
+              <button
+                type="button"
+                className="remove-digit-btn"
+                disabled={status === 'loading' || isChecking}
+                onClick={() => {
+                  setMessage('');
+                  setStatus('idle');
+                  setConfirmRemove(true);
+                }}
+              >
+                🗑️ Remove Digit
+              </button>
+            )}
+
+            {hasExistingDigits && confirmRemove && (
+              <div className="remove-confirm-box">
+                <p className="remove-confirm-text">
+                  Remove digit{' '}
+                  <strong>
+                    {existingDraw?.tripleDigit || existingDraw?.doubleDigit || existingDraw?.singleDigit}
+                  </strong>{' '}
+                  for <strong>{drawDate}</strong> ({session})?
+                  {existingDraw?.resultImage && (
+                    <span className="remove-confirm-note"> Fax image for this session will be kept.</span>
+                  )}
+                </p>
+                <div className="remove-confirm-actions">
+                  <button
+                    type="button"
+                    className="remove-confirm-btn"
+                    disabled={status === 'loading'}
+                    onClick={handleRemoveDigit}
+                  >
+                    {loadingAction === 'remove' ? 'Removing…' : 'Confirm Remove'}
+                  </button>
+                  <button
+                    type="button"
+                    className="remove-cancel-btn"
+                    disabled={status === 'loading'}
+                    onClick={() => setConfirmRemove(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </form>
     </div>

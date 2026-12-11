@@ -15,7 +15,7 @@ export default function DearResultsPage() {
     useEffect(() => {
         let isMounted = true
 
-        getDearResults()
+        getDearResults(50)
             .then((data) => {
                 if (isMounted && data.success && data.results) {
                     setResults(data.results)

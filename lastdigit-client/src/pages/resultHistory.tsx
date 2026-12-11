@@ -48,16 +48,15 @@ export function ResultHistory({
         return String(val).trim() === q.trim()
     }
 
-    const displayedResults = useMemo(() => {
-        if (!isSearchActive) {
-            return activeResults
+    const matchCount = useMemo(() => {
+        if (!isSearchActive) return 0
+        let count = 0
+        for (const r of activeResults) {
+            if (isCellMatch(r.morning, cleanQuery)) count++
+            if (isCellMatch(r.day, cleanQuery)) count++
+            if (isCellMatch(r.evening, cleanQuery)) count++
         }
-        return activeResults.filter(
-            (r) =>
-                isCellMatch(r.morning, cleanQuery) ||
-                isCellMatch(r.day, cleanQuery) ||
-                isCellMatch(r.evening, cleanQuery)
-        )
+        return count
     }, [activeResults, isSearchActive, cleanQuery])
 
     const placeholderText = useMemo(() => {
@@ -149,12 +148,12 @@ export function ResultHistory({
                         {cleanQuery.length > 0 && !isSearchActive ? (
                             <span className="status-hint">
                                 Enter {requiredDigits - cleanQuery.length} more digit
-                                {requiredDigits - cleanQuery.length > 1 ? 's' : ''} to show results
+                                {requiredDigits - cleanQuery.length > 1 ? 's' : ''} to highlight matches
                             </span>
                         ) : isSearchActive ? (
                             <span className="status-active">
-                                Highlighting digit &quot;{cleanQuery}&quot; · {displayedResults.length}{' '}
-                                {displayedResults.length === 1 ? 'match' : 'matches'} found
+                                Highlighting digit &quot;{cleanQuery}&quot; · {matchCount}{' '}
+                                {matchCount === 1 ? 'match' : 'matches'} found
                             </span>
                         ) : (
                             <span className="status-hint">
@@ -178,7 +177,7 @@ export function ResultHistory({
                             {loading
                                 ? 'Connecting...'
                                 : isSearchActive
-                                ? `${displayedResults.length} found`
+                                ? `${matchCount} found · ${activeResults.length} draws`
                                 : `${activeResults.length} draws`}
                         </span>
                     </div>
@@ -209,19 +208,19 @@ export function ResultHistory({
                                             Fetching live results from server...
                                         </td>
                                     </tr>
-                                ) : displayedResults.length > 0 ? (
-                                    displayedResults.map((result, index) => {
+                                ) : activeResults.length > 0 ? (
+                                    activeResults.map((result, index) => {
                                         const morMatch = isSearchActive && isCellMatch(result.morning, cleanQuery)
                                         const dayMatch = isSearchActive && isCellMatch(result.day, cleanQuery)
                                         const evnMatch = isSearchActive && isCellMatch(result.evening, cleanQuery)
 
                                         return (
                                             <tr
-                                                className={index === 0 && !isSearchActive ? 'latest-row' : ''}
+                                                className={index === 0 ? 'latest-row' : ''}
                                                 key={result.date || index}
                                             >
                                                 <th scope="row">
-                                                    {index === 0 && !isSearchActive && (
+                                                    {index === 0 && (
                                                         <span className="latest-label">Latest</span>
                                                     )}
                                                     {result.date}
@@ -241,22 +240,7 @@ export function ResultHistory({
                                 ) : (
                                     <tr>
                                         <td colSpan={4} style={{ padding: '2.5rem 1rem', color: 'var(--muted)', textAlign: 'center' }}>
-                                            {isSearchActive ? (
-                                                <>
-                                                    No draws found containing digit &quot;{cleanQuery}&quot;.
-                                                    <div style={{ marginTop: '0.75rem' }}>
-                                                        <button
-                                                            type="button"
-                                                            className="search-reset-btn"
-                                                            onClick={() => setSearchQuery('')}
-                                                        >
-                                                            Clear search
-                                                        </button>
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                'No published results found in database.'
-                                            )}
+                                            No published results found in database.
                                         </td>
                                     </tr>
                                 )}

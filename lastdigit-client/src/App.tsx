@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route, useNavigate, useLocation } from 'react-route
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { showInterstitialAd } from './admob'
+import DebugPanel from './DebugPanel'
 import HomePage from './pages/homePage'
 import TodayResultPage from './pages/todayLottery'
 import SingaporeResultsPage from './pages/singaporeLottery'
@@ -73,6 +74,7 @@ function AppRoutes() {
 function App() {
     return (
         <HashRouter>
+            <DebugPanel />
             <AppRoutes />
         </HashRouter>
     )
